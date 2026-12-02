@@ -1,10 +1,21 @@
-import { TRPCError } from '@trpc/server'
+import { alias, unionAll } from 'drizzle-orm/pg-core'
 
 import { schema } from '@my/db'
-import { aliasExcluded } from '@my/db/helpers'
-import { and, caseWhen, eq, inArray, isDistinctFrom, now, or } from '@my/db/sql'
+import { aliasExcluded, extractFirstName, extractLastName } from '@my/db/helpers'
+import {
+  and,
+  caseWhen,
+  coalesce,
+  eq,
+  isDistinctFrom,
+  isNotNull,
+  nextVal,
+  now,
+  or,
+  pgGetSerialSequence,
+  sql,
+} from '@my/db/sql'
 import { extractDataFromSheet } from '@my/lib/file'
-import { splitFullName } from '@my/lib/utils'
 import { z } from '@my/lib/zod'
 
 import { getSchoolDetailsByNicCode } from '../../../lib/shaladarpan'
@@ -68,119 +79,166 @@ export const importFileProcedure = adminProcedure
     ])
 
     return rls(async (tx) => {
-      const [institute] = await tx
-        .insert(schema.sd__institute)
-        .values({
-          name: schoolName,
-          nicCode: input.nicCode,
-        })
-        .onConflictDoUpdate(
-          aliasExcluded(schema.sd__institute, (excluded) => ({
-            target: schema.sd__institute.nicCode,
-            set: {
-              name: excluded.name,
-              updatedAt: caseWhen(
-                isDistinctFrom(schema.sd__institute.name, excluded.name),
-                now(),
-              ).else(schema.sd__institute.updatedAt),
-            },
-          })),
-        )
-        .returning({
-          id: schema.sd__institute.id,
-        })
-      if (!institute?.id) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' })
+      const recordsCte = tx.$withValues('sd_records', sdRecords, {
+        name: 'varchar',
+        fName: 'varchar',
+        gender: 'smallint',
+        dob: 'date',
+        bloodGroup: 'varchar',
+        employeeId: 'varchar',
+        post: 'varchar',
+        subject: 'varchar',
+        joiningDate: 'date',
+      })
 
-      const existingRows = await tx
-        .select({
-          personId: schema.sd__teacher.personId,
-          fatherPersonId: schema.personRelation.relativeId,
-          employeeId: schema.sd__teacher.employeeId,
-        })
-        .from(schema.person)
-        .innerJoin(schema.sd__teacher, eq(schema.person.id, schema.sd__teacher.personId))
-        .leftJoin(
-          schema.personRelation,
-          and(
-            eq(schema.personRelation.relation, '1'),
-            eq(schema.personRelation.personId, schema.person.id),
-          ),
-        )
-        .where(
-          and(
-            eq(schema.sd__teacher.instituteId, institute.id),
-            inArray(
-              schema.sd__teacher.employeeId,
-              sdRecords.map((r) => r.employeeId),
-            ),
-          ),
-        )
-
-      const personRows = await tx
-        .insert(schema.person)
-        .values(
-          sdRecords.flatMap((record) => {
-            const row = existingRows.find((e) => e.employeeId === record.employeeId)
-            return [
-              {
-                id: row?.personId,
-                ...splitFullName(record.name),
-                gender: String(['M', 'F', 'T'].indexOf(record.gender) + 1),
-                dob: record.dob.toISOString(),
-                bloodGroup: record.bloodGroup,
+      const insertedInstitutes = tx.$with('inserted_institutes').as(
+        tx
+          .insert(schema.sd__institute)
+          .values({
+            name: schoolName,
+            nicCode: input.nicCode,
+          })
+          .onConflictDoUpdate(
+            aliasExcluded(schema.sd__institute, (excluded) => ({
+              target: schema.sd__institute.nicCode,
+              set: {
+                name: excluded.name,
+                updatedAt: caseWhen(
+                  isDistinctFrom(schema.sd__institute.name, excluded.name),
+                  now(),
+                ).else(schema.sd__institute.updatedAt),
               },
-              {
-                id: row?.fatherPersonId ?? undefined,
-                ...splitFullName(record.fName ?? ''),
-                gender: '1',
-              },
-            ] satisfies (typeof schema.person.$inferInsert)[]
+            })),
+          )
+          .returning({
+            instituteId: schema.sd__institute.id,
           }),
-        )
-        .onConflictDoUpdate(
-          aliasExcluded(schema.person, (excluded) => ({
-            target: schema.person.id,
-            set: {
-              firstName: excluded.firstName,
-              lastName: excluded.lastName,
-              dob: excluded.dob,
-              gender: excluded.gender,
-              bloodGroup: excluded.bloodGroup,
-              updatedAt: caseWhen(
-                or(
-                  isDistinctFrom(schema.person.firstName, excluded.firstName),
-                  isDistinctFrom(schema.person.lastName, excluded.lastName),
-                  isDistinctFrom(schema.person.dob, excluded.dob),
-                  isDistinctFrom(schema.person.gender, excluded.gender),
-                  isDistinctFrom(schema.person.bloodGroup, excluded.bloodGroup),
-                ),
-                now(),
-              ).else(schema.person.updatedAt),
-            },
-          })),
-        )
-        .returning({ id: schema.person.id })
+      )
 
-      const insertRelationsPromise = tx
-        .insert(schema.personRelation)
-        .values(
-          sdRecords.map((_, i) => ({
-            personId: personRows[i * 2]!.id,
-            relativeId: personRows[i * 2 + 1]!.id,
-            relation: '1',
-          })),
-        )
-        .onConflictDoNothing()
+      const personMapping = tx.$with('person_mapping').as((qb) => {
+        const newPersonId = nextVal(pgGetSerialSequence(schema.person.id))
+        const fPerson = alias(schema.personRelation, 'f_person')
 
-      const insertTeachersPromise = tx
+        return qb
+          .select({
+            instituteId: insertedInstitutes.instituteId,
+            employeeId: sql`${recordsCte.employeeId}`.as('employee_id'),
+            personId: coalesce(schema.sd__teacher.personId, newPersonId).as('person_id'),
+            fPersonId: caseWhen(
+              isNotNull(recordsCte.fName),
+              coalesce(fPerson.relativeId, newPersonId),
+            )
+              .elseNull()
+              .as('f_person_id'),
+          })
+          .from(recordsCte)
+          .crossJoin(insertedInstitutes)
+          .leftJoin(
+            schema.sd__teacher,
+            and(
+              eq(schema.sd__teacher.instituteId, insertedInstitutes.instituteId),
+              eq(schema.sd__teacher.employeeId, recordsCte.employeeId),
+            ),
+          )
+          .leftJoin(
+            fPerson,
+            and(
+              eq(fPerson.personId, schema.sd__teacher.personId),
+              eq(fPerson.relation, sql.raw('1')),
+            ),
+          )
+      })
+
+      const insertedPersons = tx.$with('inserted_persons').as(
+        tx
+          .insert(schema.person)
+          .overridingSystemValue()
+          .select((qb) => {
+            const cond = eq(personMapping.employeeId, recordsCte.employeeId)
+            return unionAll(
+              qb
+                .select({
+                  id: personMapping.personId,
+                  firstName: extractFirstName(recordsCte.name).as('first_name'),
+                  lastName: extractLastName(recordsCte.name).as('last_name'),
+                  gender: recordsCte.gender,
+                  dob: recordsCte.dob,
+                  bloodGroup: sql`${recordsCte.bloodGroup}`.as('t_bg'),
+                })
+                .from(recordsCte)
+                .innerJoin(personMapping, cond),
+              qb
+                .select({
+                  id: personMapping.fPersonId,
+                  firstName: extractFirstName(recordsCte.fName).as('f_fn'),
+                  lastName: extractLastName(recordsCte.fName).as('f_ln'),
+                  gender: sql<string>`1`.as('f_g'),
+                  dob: sql<string>`null`.as('f_dob'),
+                  bloodGroup: sql<string>`null`.as('f_bg'),
+                })
+                .from(recordsCte)
+                .innerJoin(personMapping, and(isNotNull(personMapping.personId), cond)),
+            )
+          })
+          .onConflictDoUpdate(
+            aliasExcluded(schema.person, (excluded) => ({
+              target: schema.person.id,
+              set: {
+                firstName: excluded.firstName,
+                lastName: excluded.lastName,
+                dob: excluded.dob,
+                gender: excluded.gender,
+                bloodGroup: excluded.bloodGroup,
+                updatedAt: caseWhen(
+                  or(
+                    isDistinctFrom(schema.person.firstName, excluded.firstName),
+                    isDistinctFrom(schema.person.lastName, excluded.lastName),
+                    isDistinctFrom(schema.person.dob, excluded.dob),
+                    isDistinctFrom(schema.person.gender, excluded.gender),
+                    isDistinctFrom(schema.person.bloodGroup, excluded.bloodGroup),
+                  ),
+                  now(),
+                ).else(schema.person.updatedAt),
+              },
+            })),
+          ),
+      )
+
+      const insertedPersonRelations = tx.$with('inserted_person_relations').as(
+        tx
+          .insert(schema.personRelation)
+          .select((qb) =>
+            qb
+              .select({
+                personId: personMapping.personId,
+                relativeId: personMapping.fPersonId,
+                relation: sql`1`.as('f_rel'),
+              })
+              .from(recordsCte)
+              .innerJoin(personMapping, eq(personMapping.employeeId, recordsCte.employeeId)),
+          )
+          .onConflictDoNothing(),
+      )
+
+      await tx
+        .with(
+          recordsCte,
+          insertedInstitutes,
+          personMapping,
+          insertedPersons,
+          insertedPersonRelations,
+        )
         .insert(schema.sd__teacher)
-        .values(
-          sdRecords.map((record, i) => ({
-            personId: personRows[i * 2]!.id,
-            instituteId: institute.id,
-            employeeId: record.employeeId,
-            joiningDate: record.joiningDate?.toISOString(),
-          })),
+        .select((qb) =>
+          qb
+            .selectDistinct({
+              personId: personMapping.personId,
+              instituteId: personMapping.instituteId,
+              employeeId: recordsCte.employeeId,
+              joiningDate: recordsCte.joiningDate,
+            })
+            .from(recordsCte)
+            .innerJoin(personMapping, eq(personMapping.employeeId, recordsCte.employeeId)),
         )
         .onConflictDoUpdate(
           aliasExcluded(schema.sd__teacher, (excluded) => ({
@@ -196,7 +254,5 @@ export const importFileProcedure = adminProcedure
             ),
           })),
         )
-
-      await Promise.all([insertRelationsPromise, insertTeachersPromise])
     })
   })

@@ -20,8 +20,7 @@ import { address } from './address'
 export const person = pgTable(
   'person',
   (c) => ({
-    // Needs generatedByDefaultAsIdentity as to update on conflict target
-    id: bigId().generatedByDefaultAsIdentity().primaryKey(),
+    id: bigId.primaryKey(),
     firstName: c.varchar().notNull(),
     lastName: c.varchar(),
     dob: c.date(),

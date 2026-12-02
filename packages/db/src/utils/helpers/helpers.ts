@@ -1,10 +1,20 @@
 import type { AnyColumn, SQLWrapper } from 'drizzle-orm'
 import { alias, type BuildAliasTable, type PgTable } from 'drizzle-orm/pg-core'
-import { eq, sql } from 'drizzle-orm/sql'
+import { eq, ne, sql } from 'drizzle-orm/sql'
 
 import { person } from '../../schema/person'
 import { profile } from '../../schema/profile'
-import { coalesce, concat, concatWs, nullIf, numNonnulls } from './sql'
+import {
+  caseWhen,
+  coalesce,
+  concat,
+  concatWs,
+  nullIf,
+  numNonnulls,
+  position,
+  splitPart,
+  substring,
+} from './sql'
 
 export const personFullName = () => nullIf(concatWs(' ', person.firstName, person.lastName), '')
 
@@ -14,6 +24,15 @@ export const profileDisplayName = () =>
     profile.username,
     concat('profile_', sql`${profile.id}::text`),
   )
+
+export function extractFirstName(column: SQLWrapper<string | null>) {
+  return splitPart(column, ' ', sql.raw('1'))
+}
+
+export function extractLastName(column: SQLWrapper<string | null>) {
+  const p = position(sql<string>`' '`, column)
+  return caseWhen(ne(p, sql.raw('0')), substring(column, sql<number>`${p} + 1`)).elseNull()
+}
 
 export const aliasExcluded = aliasedTableCreator('excluded')
 export const aliasNew = aliasedTableCreator('new')

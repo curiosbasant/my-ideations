@@ -1,9 +1,22 @@
-import type { AnyColumn, ColumnBaseConfig } from 'drizzle-orm'
-import { isSQLWrapper, sql, type SQLWrapper } from 'drizzle-orm/sql'
+import {
+  getColumnTable,
+  getTableUniqueName,
+  type AnyColumn,
+  type ColumnBaseConfig,
+} from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
+import { isSQLWrapper, SQL, sql, type SQLWrapper } from 'drizzle-orm/sql'
 import type { SQLValue } from 'drizzle-plus/types'
 
 export * from 'drizzle-orm/sql'
-export { caseWhen, coalesce, concatWithSeparator as concatWs, nullif as nullIf } from 'drizzle-plus'
+export {
+  caseWhen,
+  coalesce,
+  concatWithSeparator as concatWs,
+  nullif as nullIf,
+  substring,
+} from 'drizzle-plus'
+export { cast, position } from 'drizzle-plus/pg'
 
 type Expression = AnyColumn | SQLWrapper
 type MinRequiredArg<T, N extends number, _Acc extends T[] = []> =
@@ -33,7 +46,7 @@ function toSQL<T>(value: T) {
 
 export const length = (column: Expression) => sql<number>`length(${column})`
 
-export function splitPart(column: Expression, delimiter: string, position: number) {
+export function splitPart(column: Expression, delimiter: string, position: number | SQL) {
   return sql`split_part(${column}, ${sql.raw(`'${delimiter}'`)}, ${position})`
 }
 
@@ -50,8 +63,25 @@ export function extractJson<T extends ColumnBaseConfig<'object json'>>(
   return sql`${json} ->> ${typeof key === 'string' ? sql.raw(`'${key}'`) : key}`
 }
 
+// pg specific
+export function pgGetSerialSequence(column: AnyColumn) {
+  const tableName = getTableUniqueName(getColumnTable(column))
+  return sql<string | null>`pg_get_serial_sequence(${tableName}, ${column.name})`.inlineParams()
+}
+
+export function nextVal(arg: SQL) {
+  return sql`nextval(${arg})`
+}
+
 export const ST_DWithin = (
   column: AnyColumn,
   otherColumn: AnyColumn,
   distance: SQLWrapper<number> | number,
 ) => sql`ST_DWithin(${column}::geography, ${otherColumn}::geography, ${distance})`
+
+export function sqlify(s: SQLWrapper) {
+  const dialect = new PgDialect()
+  const sql = s.getSQL().inlineParams()
+
+  return dialect.sqlToQuery(sql).sql
+}

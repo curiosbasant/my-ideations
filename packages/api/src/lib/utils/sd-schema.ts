@@ -1,19 +1,23 @@
 import { z } from '@my/lib/zod'
 
-export const categorySchema = z.literal(['GEN', 'OBC', 'SC', 'ST'])
-export const genderSchema = z.literal(['M', 'F', 'T'])
+export const categorySchema = enumber(['GEN', 'OBC', 'SC', 'ST'])
+
+export const genderSchema = enumber(['M', 'F', 'T'])
+
+function enumber<const T extends readonly string[]>(values: T) {
+  return z.enum(values).transform((g) => String(values.indexOf(g) + 1))
+}
+
 export const trimmedString = z.string().trim().nonempty()
 export const coerceNumber = trimmedString.pipe(z.coerce.number()).or(z.number())
 export const coerceString = z.number().pipe(z.coerce.string()).or(trimmedString)
 
 const MS_PER_DAY = 86400 * 1000
 const EXCEL_EPOCH_OFFSET = 25569
-export const dateSchema = z
-  .union([
-    z.number().transform((v) => new Date((v - EXCEL_EPOCH_OFFSET) * MS_PER_DAY)),
-    trimmedString.transform(ddmmyyyyParser),
-  ])
-  .pipe(z.date())
+export const dateSchema = z.union([
+  z.number().transform((v) => new Date((v - EXCEL_EPOCH_OFFSET) * MS_PER_DAY).toISOString()),
+  trimmedString.transform(ddmmyyyyParser),
+])
 
 function ddmmyyyyParser(value: string) {
   const parts = value.split(/-|\//)
@@ -41,5 +45,5 @@ function ddmmyyyyParser(value: string) {
     return null
   }
 
-  return date
+  return date.toISOString()
 }
