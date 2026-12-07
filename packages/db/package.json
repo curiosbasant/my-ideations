@@ -16,7 +16,7 @@
     "push": "pnpm with-env -- drizzle-kit push",
     "push:prod": "pnpm with-env:prod -- drizzle-kit push",
     "migrate": "pnpm with-env -- tsx src/migrate.ts",
-    "reset": "supabase db reset && pnpm push",
+    "reset": "supabase db reset && pnpm push && pnpm migrate -f",
     "seed": "pnpm with-env -- tsx src/seed.ts",
     "start": "supabase start",
     "status": "supabase status",

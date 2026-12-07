@@ -4,6 +4,7 @@ import path from 'node:path'
 
 const cacheFilePath = path.join(import.meta.dirname, '../node_modules/.cache/migration.json')
 const migrationsFolder = path.join(import.meta.dirname, 'migrations')
+const disableCache = process.argv.includes('-f')
 
 await runMigrations()
 process.exit(0)
@@ -37,7 +38,7 @@ async function runMigrations() {
       fileHashMap.set(fileName, { hash: fileHash, timestamp })
       return `✅ ${fileName}`
     } catch (error) {
-      console.log(error)
+      console.log(fileName, '\n\n', error, '\n\n\n')
       return `❌ ${fileName}`
     }
   }
@@ -50,6 +51,8 @@ async function runMigrations() {
 }
 
 async function getFileHashCache() {
+  if (disableCache) return {}
+
   // ensure directory existence
   await mkdir(path.dirname(cacheFilePath), { recursive: true })
 

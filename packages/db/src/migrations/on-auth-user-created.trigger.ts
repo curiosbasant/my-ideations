@@ -1,7 +1,12 @@
 import { db } from '../client'
 import * as schema from '../schema'
-import { aliasExcluded, aliasNew } from '../utils/helpers/helpers'
-import { coalesce, extractJson, now, splitPart, sql } from '../utils/helpers/sql'
+import {
+  aliasExcluded,
+  aliasNew,
+  extractFirstName,
+  extractLastName,
+} from '../utils/helpers/helpers'
+import { coalesce, extractJson, now, sql } from '../utils/helpers/sql'
 import { authUser } from '../utils/helpers/supabase'
 
 export const queryProfileInsert = db
@@ -9,8 +14,8 @@ export const queryProfileInsert = db
   .values(
     aliasNew(authUser, (new_) => ({
       username: extractJson(new_.rawUserMetaData, 'username'),
-      firstName: splitPart(extractJson(new_.rawUserMetaData, 'full_name'), ' ', 1),
-      lastName: splitPart(extractJson(new_.rawUserMetaData, 'full_name'), ' ', 2),
+      firstName: extractFirstName(extractJson(new_.rawUserMetaData, 'full_name')),
+      lastName: extractLastName(extractJson(new_.rawUserMetaData, 'full_name')),
       email: new_.email.getSQL(),
       avatarUrl: extractJson(new_.rawUserMetaData, 'avatar_url'),
       createdBy: new_.id.getSQL(),
@@ -34,8 +39,6 @@ const createUserProfile = sql.raw(`private.create_user_profile()`)
  * Create a profile for every user registered
  */
 const fn = sql`
-  create schema if not exists private;
-
   create or replace function ${createUserProfile}
   returns trigger as $$
     begin

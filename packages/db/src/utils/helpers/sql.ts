@@ -47,7 +47,7 @@ function toSQL<T>(value: T) {
 export const length = (column: Expression) => sql<number>`length(${column})`
 
 export function splitPart(column: Expression, delimiter: string, position: number | SQL) {
-  return sql`split_part(${column}, ${sql.raw(`'${delimiter}'`)}, ${position})`
+  return sql<string>`split_part(${column}, ${sql.raw(`'${delimiter}'`)}, ${position})`
 }
 
 export const now = () => sql`now()`
@@ -56,11 +56,11 @@ export function isDistinctFrom(left: AnyColumn | SQLWrapper, right: AnyColumn | 
   return sql`${left} is distinct from ${right}`
 }
 
-export function extractJson<T extends ColumnBaseConfig<'object json'>>(
-  json: AnyColumn<T>,
+export function extractJson<T>(
+  json: AnyColumn<ColumnBaseConfig<'object json'>>,
   key: string | number,
 ) {
-  return sql`${json} ->> ${typeof key === 'string' ? sql.raw(`'${key}'`) : key}`
+  return sql<T>`${json} ->> ${typeof key === 'string' ? sql.raw(`'${key}'`) : key}`
 }
 
 // pg specific
