@@ -1,7 +1,7 @@
-import { pgSchema } from 'drizzle-orm/pg-core'
+import { snakeCase } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm/sql'
 
-export const authSchema = pgSchema('auth')
+export const authSchema = snakeCase.schema('auth')
 
 export const authUser = authSchema.table('users', (c) => ({
   instanceId: c.uuid(),
@@ -43,8 +43,7 @@ export const authUser = authSchema.table('users', (c) => ({
   isAnonymous: c.boolean().default(false).notNull(),
 }))
 
-const storageSchema = pgSchema('storage')
-
+const storageSchema = snakeCase.schema('storage')
 export const buckets = storageSchema.table('buckets', (c) => ({
   id: c.text().primaryKey(),
   name: c.text().notNull().unique(),

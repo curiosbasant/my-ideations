@@ -10,6 +10,5 @@ export default {
   },
   schema: './src/schema/index.ts',
   schemaFilter: 'public',
-  strict: true,
   verbose: true,
 } satisfies Config

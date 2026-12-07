@@ -39,7 +39,7 @@ const fn = sql`
   create or replace function ${createUserProfile}
   returns trigger as $$
     begin
-      ${sql.raw(queryProfileInsert.toSQL().sql)};
+      ${queryProfileInsert.getSQL()};
       return new;
     end;
   $$ language plpgsql security definer

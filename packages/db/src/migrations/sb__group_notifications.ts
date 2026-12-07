@@ -6,37 +6,31 @@ import * as schema from '../schema'
 const groupSpendNotificationFn = sql.raw('public.sb__create_group_spend_notifications')
 const groupMemberJoinNotificationFn = sql.raw('public.sb__create_group_member_join_notifications')
 
-const getGroupMembersSql = sql.raw(
-  db
-    .select({ userId: schema.sb__member.userId })
-    .from(schema.sb__member)
-    .where(eq(schema.sb__member.groupId, sql`new.group_id`))
-    .toSQL().sql,
-)
+const getGroupMembersSql = db
+  .select({ userId: schema.sb__member.userId })
+  .from(schema.sb__member)
+  .where(eq(schema.sb__member.groupId, sql`new.group_id`))
+  .getSQL()
 
-const insertGroupSpendAddSql = sql.raw(
-  db
-    .insert(schema.sb__notification)
-    .values({
-      type: sql.raw("'group_spend_add'"),
-      resourceId: sql`new.id`,
-      createdBy: sql`new.created_by`,
-      userId: sql`group_member.user_id`,
-    })
-    .toSQL().sql,
-)
+const insertGroupSpendAddSql = db
+  .insert(schema.sb__notification)
+  .values({
+    type: sql.raw("'group_spend_add'"),
+    resourceId: sql`new.id`,
+    createdBy: sql`new.created_by`,
+    userId: sql`group_member.user_id`,
+  })
+  .getSQL()
 
-const insertGroupMemberJoinSql = sql.raw(
-  db
-    .insert(schema.sb__notification)
-    .values({
-      type: sql.raw("'group_member_join'"),
-      resourceId: sql`new.user_id`,
-      createdBy: sql`new.user_id`,
-      userId: sql`group_member.user_id`,
-    })
-    .toSQL().sql,
-)
+const insertGroupMemberJoinSql = db
+  .insert(schema.sb__notification)
+  .values({
+    type: sql.raw("'group_member_join'"),
+    resourceId: sql`new.user_id`,
+    createdBy: sql`new.user_id`,
+    userId: sql`group_member.user_id`,
+  })
+  .getSQL()
 
 const fn = sql`
   /**
