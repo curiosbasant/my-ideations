@@ -12,6 +12,7 @@ export default () => {
     await Promise.all([
       tx
         .insert(sd__luExam)
+        .overridingSystemValue()
         .values([
           { id: '1', name: '1st Term' },
           { id: '2', name: '2nd Term' },
@@ -20,9 +21,14 @@ export default () => {
           { id: '5', name: 'Final' },
         ])
         .onConflictDoNothing(),
-      tx.insert(sd__luSession).values({ id: '2025', name: '2025-26' }).onConflictDoNothing(),
+      tx
+        .insert(sd__luSession)
+        .overridingSystemValue()
+        .values({ id: '2025', name: '2025-26' })
+        .onConflictDoNothing(),
       tx
         .insert(sd__luStream)
+        .overridingSystemValue()
         .values([
           { id: '1', name: 'Arts' },
           { id: '2', name: 'Commerce' },
@@ -32,6 +38,7 @@ export default () => {
         .onConflictDoNothing(),
       tx
         .insert(sd__luStudentStatus)
+        .overridingSystemValue()
         .values([
           { id: '1', name: 'Active' },
           { id: '2', name: 'Inactive' },
@@ -41,6 +48,7 @@ export default () => {
         .onConflictDoNothing(),
       tx
         .insert(sd__luSubject)
+        .overridingSystemValue()
         .values([
           // Primary Subjects
 

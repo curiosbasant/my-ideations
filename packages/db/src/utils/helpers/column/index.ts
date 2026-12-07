@@ -6,7 +6,6 @@ import { userProfileId } from '../db-functions'
 import { bigId, getTimestampColumns } from './helpers'
 
 export * from './helpers'
-export * from './small-id'
 
 export const getProfileRef = () => bigId.references(() => profile.id).default(userProfileId)
 

@@ -2,8 +2,12 @@ import { check, index, pgPolicy, primaryKey } from 'drizzle-orm/pg-core'
 import { eq, sql } from 'drizzle-orm/sql'
 import { authenticatedRole } from 'drizzle-orm/supabase'
 
-import { bigId, CASCADE_ON_UPDATE, getTimestampColumns } from '../utils/helpers/column/helpers'
-import { smallId } from '../utils/helpers/column/small-id'
+import {
+  bigId,
+  CASCADE_ON_UPDATE,
+  getTimestampColumns,
+  smallId,
+} from '../utils/helpers/column/helpers'
 import { selectPersonId } from '../utils/helpers/db-functions'
 import {
   policyAllowAnyoneSelect,

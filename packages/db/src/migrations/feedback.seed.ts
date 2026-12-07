@@ -5,6 +5,7 @@ export default () => {
   return db.transaction(async (tx) => {
     await tx
       .insert(feedbackType)
+      .overridingSystemValue()
       .values([
         { id: '1', name: '💬 General Feedback' },
         { id: '2', name: '✨ Feature Request' },
