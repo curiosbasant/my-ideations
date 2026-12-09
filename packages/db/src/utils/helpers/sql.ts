@@ -16,7 +16,7 @@ export {
   nullif as nullIf,
   substring,
 } from 'drizzle-plus'
-export { cast, position } from 'drizzle-plus/pg'
+export { cast, jsonAgg, jsonBuildObject, position } from 'drizzle-plus/pg'
 
 type Expression = AnyColumn | SQLWrapper
 type MinRequiredArg<T, N extends number, _Acc extends T[] = []> =
@@ -84,4 +84,26 @@ export function sqlify(s: SQLWrapper) {
   const sql = s.getSQL().inlineParams()
 
   return dialect.sqlToQuery(sql).sql
+}
+
+export function any<T extends SQLWrapper>(array: T) {
+  return sql`any(${array})`
+}
+
+export function cardinality(array: SQLWrapper) {
+  return sql<number>`cardinality(${array})`
+}
+
+export function mod(dividend: SQLWrapper | number, divisor: SQLWrapper | number) {
+  return sql<number>`mod(${dividend}, ${divisor})`
+}
+
+export function random(): SQL<number>
+export function random(max: SQLWrapper | number): SQL<number>
+export function random(minOrMax?: SQLWrapper | number, max?: SQLWrapper | number) {
+  if (max === undefined) {
+    return minOrMax === undefined ? sql<number>`random()` : sql<number>`random(0, ${minOrMax} - 1)`
+  }
+
+  return sql<number>`random(${minOrMax}, ${max})`
 }

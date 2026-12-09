@@ -16,11 +16,12 @@ import {
   substring,
 } from './sql'
 
-export const personFullName = () => nullIf(concatWs(' ', person.firstName, person.lastName), '')
+export const personFullName = () =>
+  nullIf(concatWs(sql<string>`' '`, person.firstName, person.lastName), sql.raw("''"))
 
 export const profileDisplayName = () =>
   coalesce(
-    nullIf(concatWs(' ', profile.firstName, profile.lastName), ''),
+    nullIf(concatWs(sql<string>`' '`, profile.firstName, profile.lastName), sql.raw("''")),
     profile.username,
     concat('profile_', sql`${profile.id}::text`),
   )

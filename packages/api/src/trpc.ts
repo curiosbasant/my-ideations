@@ -130,7 +130,7 @@ export const adminProcedure = protectedProcedure.use(async ({ ctx, next }) => {
 })
 
 export const anonymousProcedure = t.procedure
-  .input(z.object({ fullName: z.string() }))
+  .input(z.object({ fullName: z.string().nullish() }))
   .use(async ({ ctx, input, next }) => {
     if (!ctx.claims) {
       if (!input.fullName) throw new TRPCError({ code: 'FORBIDDEN' })

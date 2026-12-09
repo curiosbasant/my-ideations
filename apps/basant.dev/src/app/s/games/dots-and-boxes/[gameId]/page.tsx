@@ -1,29 +1,32 @@
 import { notFound } from 'next/navigation'
 
-import { getSupabase } from '~/lib/supabase'
+import { getProfileDetails } from '~/features/user/dal'
 import { api } from '~/lib/trpc'
 import { Arena, PlayerList, StoreProvider } from './client'
+import type { GameStatus } from './client/store'
 
-export default async function DotsAndBoxesPage(props: { params: { gameId: string } }) {
-  const { gameId } = props.params
-  const supabase = getSupabase()
+export const instant = false
+
+export default async function DotsAndBoxesPage(
+  props: PageProps<'/s/games/dots-and-boxes/[gameId]'>,
+) {
+  const { gameId } = await props.params
   const board = await api.dotsAndBoxes.get({ boardId: gameId })
   if (!board) notFound()
+  board.players?.forEach((p) => (p.id = String(p.id)))
+  console.log(board)
 
-  const { data } = await supabase.auth.getSession()
-  const players = await Promise.all(
-    board.players.map((pId: string) => api.user.get({ userId: pId })),
-  )
-
+  const profile = await getProfileDetails()
   return (
     <div className='flex w-full flex-col gap-8 lg:flex-row'>
+      UserId: {profile?.id}
       <StoreProvider
         initialState={{
-          players,
+          players: board.players ?? [],
           activePlayerIndex: board.activePlayerIndex,
           boxes: board.boxes ?? {},
           dashes: board.dashes ?? {},
-          status: board.status as null,
+          status: board.status as GameStatus,
         }}>
         <Arena
           gameId={gameId}
@@ -34,7 +37,7 @@ export default async function DotsAndBoxesPage(props: { params: { gameId: string
             await api.dotsAndBoxes.move({ boardId: gameId, dashName })
           }}
         />
-        <PlayerList gameId={gameId} userId={data.session?.user?.id} />
+        <PlayerList gameId={gameId} userId={profile?.id} />
       </StoreProvider>
     </div>
   )

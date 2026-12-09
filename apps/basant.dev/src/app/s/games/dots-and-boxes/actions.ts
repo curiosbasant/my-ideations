@@ -11,7 +11,11 @@ export async function createAction(formData: FormData) {
     cols: Number(formData.get('cols')),
   })
 
-  redirect(`/games/dots-and-boxes/${game.id}`)
+  if (!game) {
+    throw new Error('Failed to create game')
+  }
+
+  redirect(`/dots-and-boxes/${game.id}`)
 }
 
 export async function joinAction(formData: FormData) {
@@ -20,18 +24,14 @@ export async function joinAction(formData: FormData) {
     fullName: formData.get('playerName') as string,
     boardId: gameId,
   })
-  redirect(`/games/dots-and-boxes/${gameId}`)
+  redirect(`/dots-and-boxes/${gameId}`)
 }
 
 export async function startAction(formData: FormData) {
   const gameId = formData.get('gameId') as string
   await api.dotsAndBoxes.start({ boardId: gameId })
-  // reval(`/games/dots-and-boxes`)
 }
 
 export async function moveAction(params: { gameId: string; dashName: string }) {
-  // const gameId = formData.get('gameId') as string
-  // const dashName = formData.get('dashName') as string
-
   await api.dotsAndBoxes.move({ boardId: params.gameId, dashName: params.dashName })
 }
