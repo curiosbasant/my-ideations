@@ -1,4 +1,5 @@
 import { authRouter } from './routers/auth'
+import { discordRouter } from './routers/discord'
 import { dotsAndBoxesRouter } from './routers/dots-and-boxes'
 import { feedbackRouter } from './routers/feedback'
 import { personRouter } from './routers/person'
@@ -11,6 +12,7 @@ import { createRouter } from './trpc'
 
 export const appRouter = createRouter({
   auth: authRouter,
+  discord: discordRouter,
   dotsAndBoxes: dotsAndBoxesRouter,
   feedback: feedbackRouter,
   person: personRouter,

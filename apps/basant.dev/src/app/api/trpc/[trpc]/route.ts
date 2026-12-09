@@ -3,7 +3,7 @@ import { appRouter, createTRPCContext, fetchRequestHandler } from '@my/api'
 import { getSupabase } from '~/lib/supabase'
 import { extractSubdomain } from '~/lib/utils/domain'
 
-const ALLOWED_SUBDOMAINS = ['priyasthan', 'sdbms']
+const ALLOWED_SUBDOMAINS = ['discord', 'priyasthan', 'sdbms']
 
 /**
  * Configure basic CORS headers

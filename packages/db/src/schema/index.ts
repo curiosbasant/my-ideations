@@ -1,4 +1,5 @@
 export * from './address'
+export * from './discord'
 export * from './dots-and-boxes'
 export * from './feedback'
 export * from './person'
